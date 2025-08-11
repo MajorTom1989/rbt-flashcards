@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>RBT Flashcards — John Ryan and Associates</title>
+  <style>
+    :root{--navy:#0b3b5a;--teal:#1aa39c;--bg:#f7f9fb;--card:#ffffff}
+    *{box-sizing:border-box}
+    body{font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; margin:0; background:var(--bg); color:#0b2b3a}
+    header{background:linear-gradient(90deg,var(--navy),#0e4a67);color:white;padding:18px 16px;display:flex;align-items:center;gap:12px}
+    .logo{display:flex;align-items:center;gap:10px}
+    .logo svg{width:40px;height:40px}
+    .brand{font-weight:700;font-size:18px}
+    .sub{font-size:12px;opacity:0.9}
+    main{max-width:980px;margin:20px auto;padding:0 16px}
+    .controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+    .controls select,.controls input{padding:10px;border-radius:8px;border:1px solid #dde6ea;min-width:150px}
+    .controls button{background:var(--teal);color:white;border:none;padding:10px 14px;border-radius:8px;cursor:pointer}
+    .card-wrap{display:grid;grid-template-columns:1fr 300px;gap:16px}
+    @media (max-width:800px){.card-wrap{grid-template-columns:1fr}}
+    .flashcard{background:var(--card);border-radius:12px;padding:24px;min-height:220px;box-shadow:0 6px 18px rgba(7,22,34,0.08);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+    .term{font-size:20px;font-weight:700;margin-bottom:8px}
+    .definition{font-size:16px;color:#234}
+    .flip{margin-top:10px;background:transparent;border:1px dashed #cbdde0;padding:8px 12px;border-radius:8px;cursor:pointer}
+    .controls-row{display:flex;gap:8px;align-items:center}
+    .list{background:var(--card);border-radius:12px;padding:12px;box-shadow:0 6px 18px rgba(7,22,34,0.06);max-height:520px;overflow:auto}
+    .meta{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+    .small{font-size:13px;color:#456}
+    .actions{display:flex;gap:8px}
+    .btn-plain{background:transparent;border:1px solid #e0eef0;padding:8px 10px;border-radius:8px;cursor:pointer}
+    .row{display:flex;gap:8px;align-items:center}
+    .progress{height:10px;background:#e6f1f0;border-radius:6px;overflow:hidden}
+    .progress > i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),#3bb7b0);width:0%}
+    .footer{font-size:13px;color:#234;margin-top:14px;text-align:center}
+    .search{flex:1}
+    /* simple accessibility focus */
+    button:focus,input:focus,select:focus{outline:3px solid rgba(26,163,156,0.18)}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo" aria-hidden="false">
+      <!-- small abstract brain icon -->
+      <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <g fill="white">
+          <path d="M32 6c-6 0-11 5-11 11v2H18a6 6 0 0 0-6 6v6a6 6 0 0 0 6 6h2v2c0 6 5 11 11 11s11-5 11-11V51h2a6 6 0 0 0 6-6v-6a6 6 0 0 0-6-6h-3v-2c0-6-5-11-11-11z"/>
+        </g>
+      </svg>
+      <div>
+        <div class="brand">John Ryan and Associates</div>
+        <div class="sub">RBT training — Flashcard study</div>
+      </div>
+    </div>
+  </header>
+  <main>
+    <div class="controls">
+      <input id="search" class="search" placeholder="Search terms or definitions..." aria-label="Search flashcards">
+      <select id="categoryFilter" aria-label="Filter by category">
+        <option value="all">All categories</option>
+      </select>
+      <select id="order" aria-label="Order cards">
+        <option value="sequential">Sequential</option>
+        <option value="random">Random</option>
+      </select>
+      <div class="controls-row actions">
+        <button id="prev">Prev</button>
+        <button id="flip">Flip</button>
+        <button id="next">Next</button>
+        <button id="shuffle">Shuffle</button>
+      </div>
+    </div>
+
+    <div class="card-wrap">
+      <section class="flashcard" id="flashcard" role="region" aria-live="polite">
+        <div class="term" id="term">Loading...</div>
+        <div class="definition" id="definition" hidden></div>
+        <button class="flip" id="flipMobile" aria-pressed="false">Show definition</button>
+        <div style="width:100%;margin-top:12px">
+          <div class="progress" aria-hidden="true"><i id="progressBar"></i></div>
+        </div>
+      </section>
+
+      <aside class="list">
+        <div class="meta">
+          <div class="small" id="count">0 / 0</div>
+          <div class="row">
+            <div class="small">Category:</div>
+            <select id="sideSelect" aria-label="Choose side to study">
+              <option value="term">Term → Definition</option>
+              <option value="definition">Definition → Term</option>
+            </select>
+          </div>
+        </div>
+        <ul id="cardsList" style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px"></ul>
+        <div class="footer">Tip: Tap <strong>Flip</strong> to reveal answers. Edit the data inside the HTML to customize cards.</div>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    // ======= DATA =======
+    // Edit this array to update cards. Each object: {term,definition,category}
+    const CARDS = [
+      {term: "Continuous Measurement", definition: "Recording every instance of a target behavior during observation (e.g., frequency, duration, latency, interresponse time).", category: "Measurement"},
+      {term: "Discontinuous Measurement", definition: "Recording some occurrences of a behavior, not all (e.g., partial interval, whole interval, momentary time sampling).", category: "Measurement"},
+      {term: "Permanent Product", definition: "Measuring behavior by the lasting effect or product it leaves behind (e.g., number of worksheets completed).", category: "Measurement"},
+      {term: "Frequency", definition: "Counting the number of times a behavior occurs.", category: "Measurement"},
+      {term: "Duration", definition: "Measuring how long a behavior lasts from start to finish.", category: "Measurement"},
+      {term: "Latency", definition: "Measuring the time from a specific stimulus or instruction to the start of the behavior.", category: "Measurement"},
+      {term: "Interresponse Time (IRT)", definition: "Measuring the time between two consecutive instances of a behavior.", category: "Measurement"},
+      {term: "Percent of Occurrence", definition: "The number of responses meeting a criterion divided by the total opportunities, expressed as a percentage.", category: "Measurement"},
+      {term: "Trials to Criterion", definition: "Counting how many opportunities or trials are needed before a learner masters a skill.", category: "Measurement"},
+      {term: "Partial Interval Recording", definition: "Recording if a behavior occurred at any time during an interval.", category: "Measurement"},
+      {term: "Whole Interval Recording", definition: "Recording if a behavior occurred during the entire interval.", category: "Measurement"},
+      {term: "Latency", definition: "The duration of time that passes from the prompt to engage in a behavior and the beginning of that behavior", category: "Measurement"},
+      {term: "Duration", definition: "The amount of time that the behavior occurs for (such as singing for 30 seconds)", category: "Measurement"},
+      {term: "Topography", definition: "The physical form or appearance of a behavior", category: "Measurement"},
+      {term: "Magnitude", definition: "The strength or intensity of a behavior", category: "Measurement"},
+      {term: "Rate", definition: "The frequency of a behavior over a period of time (10 jumping jacks per minute)", category: "Measurement"},
+      {term: "If James answered 5 out of 20 questions correctly, what percent of was correct?", definition: "25 percent", category: "Measurement"},
+      {term: "Interresponse Time", definition: "The duration of time between the end of one behavior and beginning of another consecutive behavior", category: "Measurement"},
+      {term: "Momentary Time Sampling", definition: "Recording if the behavior is occurring at the moment a time interval ends.", category: "Measurement"},
+      {term: "Duration is an example of continuous or discontinuous measurement?", definition: "Continuous", category: "Measurement"},
+      {term: "Partial Interval is an example of continuous or discontinuous measurement?", definition: "Discontinuous", category: "Measurement"},
+      {term: "Momentary Time Sampling is an example of continuous or discontinuous measurement?", definition: "Discontinous", category: "Measurement"},
+      {term: "Frequency is an example of continuous or discontinuous measurement?", definition: "Continuous", category: "Measurement"},
+      {term: "Whole Interval is an example of continuous or discontinuous measurement?", definition: "Discontinuous", category: "Measurement"},
+      {term: "Preference Assessment", definition: "Procedures used to identify items or activities that may serve as reinforcers.", category: "Assessment"},
+      {term: "Single Stimulus Preference Assessment", definition: "Presenting one item at a time and recording the individual’s reaction.", category: "Assessment"},
+      {term: "Paired Choice Preference Assessment", definition: "Presenting two items at a time and recording the item chosen.", category: "Assessment"},
+      {term: "Multiple Stimulus Preference Assessment", definition: "Presenting several items at once and recording selections in rank order.", category: "Assessment"},
+      {term: "Multiple Stimulus Without Replacement (MSWO)", definition: "Preference assessment where chosen items are removed from the array before the next trial.", category: "Assessment"},
+      {term: "Multiple Stimulus With Replacement (MSW)", definition: "Preference assessment where chosen items are returned to the array for the next trial.", category: "Assessment"},
+      {term: "ABC Data", definition: "Recording Antecedent, Behavior, and Consequence events to identify behavior patterns.", category: "Assessment"},
+      {term: "Functional Assessment", definition: "A set of procedures to identify the cause or function of a behavior.", category: "Assessment"},
+      {term: "Functional Analysis", definition: "Experimentally manipulating antecedents and consequences to determine the function of behavior.", category: "Assessment"},
+      {term: "Indirect Assessment", definition: "Gathering information about behavior using interviews, checklists, and rating scales.", category: "Assessment"},
+      {term: "Descriptive Assessment", definition: "Observing behavior in natural settings without manipulating variables.", category: "Assessment"},
+      {term: "Checklists and Interviews are examples of what kind of Assessment (Functional Analysis, Skills Assessment, Direct Assessment, or Indirect Assessment?)", definition: "Indirect Assessment", category: "Assessment"},
+      {term: "Satiation", definition: "When an individual receives a reinforcer so often that it loses it's reinforcing value", category: "Assessment"},
+      {term: "Deprivation", definition: "When an individual rarely receives a reinforcer, thereby increasing its reinforcing value", category: "Assessment"},
+      {term: "Satiation and Deprivation are examples of what?", definition: "Motivating Operations", category: "Assessment"},
+      {term: "Motivating Operations", definition: "Environmental variables that either increase or decrease the value of a reinforcer", category: "Assessment"},
+      {term: "Observing someone in their environment without making any systematic changes and measuring their behavior is what kind of assessment? (Functional Analysis, Skills Assessment, Direct Assessment, or Indirect Assessment?)", definition: "Direct Assessment", category: "Assessment"},
+      {term: "Observing someone in their environment AND making systematic changes to that environment while measuring their behavior is what kind of assessment? (Functional Analysis, Skills Assessment, Direct Assessment, or Indirect Assessment?)", definition: "Functional Analysis", category: "Assessment"},
+      {term: "Testing to see how well a person can engage in hygiene skills such as brushing their teeth, dressing themselves, and putting on sunscreen is an example of what kind of assessment? (Functional Analysis, Skills Assessment, Direct Assessment, or Indirect Assessment?)", definition: "Skills Assessment", category: "Assessment"},
+      {term: "Discrete Trial Training (DTT)", definition: "Teaching method with a clear start and end: instruction, response, and consequence.", category: "Skill Acquisition"},
+      {term: "Natural Environment Teaching (NET)", definition: "Teaching skills in the learner’s natural settings and routines.", category: "Skill Acquisition"},
+      {term: "Task Analysis", definition: "Breaking a complex skill into smaller, teachable steps.", category: "Skill Acquisition"},
+      {term: "Chaining", definition: "Linking individual skills or steps to form a complex behavior.", category: "Skill Acquisition"},
+      {term: "Forward Chaining", definition: "Teaching steps of a task from the first step forward.", category: "Skill Acquisition"},
+      {term: "Backward Chaining", definition: "Teaching steps of a task from the last step backward.", category: "Skill Acquisition"},
+      {term: "Negative Reinforcement", definition: "Removing (or subtracting) a stimulus as a consequence that increases future occurrence of a behavior", category: "Skill Acquisition"},
+      {term: "Positive Reinforcement", definition: "Introducing (or adding) a stimulus as a consequence that increases future occurrence of a behavior", category: "Skill Acquisition"},
+      {term: "Contingency", definition: "A plan for if _____ behavior happens, ______ will be the consequence.", category: "Skill Acquisition"},
+      {term: "Total Task Presentation (or Total Task Chaining)", definition: "Teaching all steps of a task in sequence during each trial.", category: "Skill Acquisition"},
+      {term: "Prompt", definition: "An added stimulus or assistance to increase the likelihood of the correct response.", category: "Skill Acquisition"},
+      {term: "Discrete Trial Training", definition: "Teaching a behavior by repeating contrived opportunities to practice", category: "Skill Acquisition"},
+      {term: "Time Delay Prompting", definition: "The amount of time to wait between presenting the intial prompt/ SD (Such as saying, touch square) and presenting additional prompts (such as gesturing to the square after 10 seconds of no response)", category: "Skill Acquisition"},
+      {term: "Natural Environment Training (NET)", definition: "Teaching a behavior in the natural environment in which it would occur when the opportunity to do so presents itself.", category: "Skill Acquisition"},
+      {term: "Prompt Fading", definition: "Gradually reducing prompts until the learner responds independently.", category: "Skill Acquisition"},
+      {term: "Modeling", definition: "Demonstrating the desired behavior for the learner to imitate.", category: "Skill Acquisition"},
+      {term: "Shaping", definition: "Reinforcing successive approximations toward a desired behavior.", category: "Skill Acquisition"},
+      {term: "Discrimination Training", definition: "Teaching the learner to respond differently to different stimuli.", category: "Skill Acquisition"},
+      {term: "Stimulus Control", definition: "A behavior occurs more often in the presence of a specific stimulus.", category: "Skill Acquisition"},
+      {term: "Generalization", definition: "The spread of learned behaviors to new settings, people, or stimuli.", category: "Skill Acquisition"},
+      {term: "Maintenance", definition: "Continuing to perform a learned skill after instruction has stopped.", category: "Skill Acquisition"},
+      {term: "Extinction", definition: "Withholding reinforcement for a previously reinforced behavior to reduce its occurrence.", category: "Behavior Reduction"},
+      {term: "Differential Reinforcement (DR)", definition: "Reinforcing one behavior while withholding reinforcement for another.", category: "Behavior Reduction"},
+      {term: "Differential reinforcement of alternative behavior", definition: "Reinforcing a desirable alternative to the target behavior.", category: "Behavior Reduction"},
+      {term: "Differential reinforcement of incompatible behavior", definition: "Reinforcing a behavior that cannot occur with the problem behavior.", category: "Behavior Reduction"},
+      {term: "Differential reinforcement of other behavior", definition: "Reinforcing any behavior but the target behavior after a set period time.", category: "Behavior Reduction"},
+      {term: "Differential reinforcement of low rates", definition: "Reinforcing lower rates of the target behavior than what was observed during baseline.", category: "Behavior Reduction"},
+      {term: "Differential reinforcement of high rates", definition: "Reinforcing higher rates of the target behavior than what was observed during baseline.", category: "Behavior Reduction"},
+      {term: "Noncontingent reinforcement", definition: "Delivering reinforcement on a fixed or variable schedule regardless of behavior.", category: "Behavior Reduction"},
+      {term: "Antecedent Intervention", definition: "Strategies to prevent problem behavior by altering the environment before it occurs.", category: "Behavior Reduction"},
+      {term: "Functional Communication Training (FCT)", definition: "Teaching an appropriate communication response to replace problem behavior.", category: "Behavior Reduction"},
+      {term: "Least Restrictive Alternative", definition: "Less intrusive interventions should be attempted before utilizing more intrusive interventions (such as punishment)", category: "Behavior Reduction"},
+      {term: "Positive Punishment", definition: "Introducing (or adding) a stimulus as a consequence that decreases future occurrences of a behavior", category: "Behavior Reduction"},
+      {term: "Negative Punishment", definition: "Removing (or subtracting) a stimulus as a consequence that decreases future occurrences of a behavior", category: "Behavior Reduction"},
+      {term: "Extinction", definition: "Withholding a reinforcer when a behavior occurs", category: "Behavior Reduction"},
+      {term: "Response Blocking", definition: "Interrupting a behavior before it can be completed (such as blocking an attempted aggression)", category: "Behavior Reduction"},
+      {term: "Data Collection", definition: "Recording objective information about a learner’s behavior or skills.", category: "Documentation & Reporting"},
+      {term: "Session Notes", definition: "Written summaries of what occurred during a session, including data and relevant events.", category: "Documentation & Reporting"},
+      {term: "Objective Reporting", definition: "Using factual, observable information without personal opinion.", category: "Documentation & Reporting"},
+      {term: "Confidentiality", definition: "Keeping client information private, sharing only with authorized individuals.", category: "Documentation & Reporting"},
+      {term: "Incident Reporting", definition: "Documenting unexpected events, injuries, or safety concerns during a session.", category: "Documentation & Reporting"},
+      {term: "Professional Boundaries", definition: "Maintaining appropriate relationships and avoiding conflicts of interest with clients and families.", category: "Professional Conduct"},
+      {term: "Scope of Practice", definition: "Providing services only in areas where you are trained and competent.", category: "Professional Conduct"},
+      {term: "Integrity", definition: "Acting honestly and ethically in all professional matters.", category: "Professional Conduct"},
+      {term: "Dual Relationship", definition: "Having both a professional and personal relationship with a client, which is avoided in ABA.", category: "Professional Conduct"},
+      {term: "Supervision Requirements", definition: "Following BACB guidelines for required supervision hours and activities.", category: "Professional Conduct"},
+      {term: "Mandated Reporting", definition: "Legal requirement to report suspected abuse, neglect, or exploitation.", category: "Professional Conduct"},
+      {term: "Cultural Competence", definition: "Respecting and integrating clients’ cultural backgrounds into ABA services.", category: "Professional Conduct"},
+      {term: "ABA", definition: "Applied Behavior Analysis — the science of behavior change.", category: "Abbreviations"},
+      {term: "SD", definition: "Discriminative Stimulus — a cue that signals reinforcement is available for a certain response.", category: "Abbreviations"},
+      {term: "EO", definition: "Establishing Operation — an event that increases the value of a reinforcer.", category: "Abbreviations"},
+      {term: "AO", definition: "Abolishing Operation — an event that decreases the value of a reinforcer.", category: "Abbreviations"},
+      {term: "CRF", definition: "Continuous Reinforcement — providing reinforcement for every occurrence of a behavior.", category: "Abbreviations"},
+      {term: "VR", definition: "Variable Ratio — reinforcement delivered after an unpredictable number of responses.", category: "Abbreviations"},
+      {term: "FR", definition: "Fixed Ratio — reinforcement delivered after a set number of responses.", category: "Abbreviations"},
+      {term: "VI", definition: "Variable Interval — reinforcement delivered after varying periods of time.", category: "Abbreviations"},
+      {term: "FI", definition: "Fixed Interval — reinforcement delivered after a fixed period of time.", category: "Abbreviations"},
+      {term: "NCR", definition: "Noncontingent Reinforcement — delivering reinforcement on a time-based schedule regardless of behavior.", category: "Abbreviations"},
+      {term: "DRO", definition: "Differential Reinforcement of Other Behavior — reinforcing the absence of a target behavior.", category: "Abbreviations"},
+      {term: "DRA", definition: "Differential Reinforcement of Alternative Behavior — reinforcing an alternative behavior.", category: "Abbreviations"},
+      {term: "DRI", definition: "Differential Reinforcement of Incompatible Behavior — reinforcing a behavior incompatible with the problem behavior.", category: "Abbreviations"},
+      {term: "DRL", definition: "Differential Reinforcement of Low Rates — reinforcing reduced frequency of a behavior.", category: "Abbreviations"},
+      {term: "DRH", definition: "Differential Reinforcement of High Rates — reinforcing higher rates of a behavior.", category: "Abbreviations"},
+    ];
+    // ======= END DATA =======
+
+    // app state
+    let filtered = [...CARDS];
+    let index = 0;
+    let studyingSide = 'term'; // or 'definition'
+
+    const termEl = document.getElementById('term');
+    const defEl = document.getElementById('definition');
+    const flipBtn = document.getElementById('flip');
+    const flipMobileBtn = document.getElementById('flipMobile');
+    const prevBtn = document.getElementById('prev');
+    const nextBtn = document.getElementById('next');
+    const shuffleBtn = document.getElementById('shuffle');
+    const categoryFilter = document.getElementById('categoryFilter');
+    const order = document.getElementById('order');
+    const search = document.getElementById('search');
+    const countEl = document.getElementById('count');
+    const cardsList = document.getElementById('cardsList');
+    const sideSelect = document.getElementById('sideSelect');
+    const progressBar = document.getElementById('progressBar');
+
+    function uniqueCategories(){
+      const cats = ['All categories'];
+      CARDS.forEach(c => { if(!cats.includes(c.category)) cats.push(c.category); });
+      return cats;
+    }
+
+    function populateCategoryFilter(){
+      const cats = uniqueCategories();
+      categoryFilter.innerHTML = '';
+      const optAll = document.createElement('option'); optAll.value='all'; optAll.textContent='All categories'; categoryFilter.appendChild(optAll);
+      cats.slice(1).forEach(c => {
+        const opt = document.createElement('option'); opt.value=c; opt.textContent=c; categoryFilter.appendChild(opt);
+      });
+    }
+
+    function renderList(){
+      cardsList.innerHTML='';
+      filtered.forEach((c,i)=>{
+        const li = document.createElement('li'); li.style.display='flex'; li.style.justifyContent='space-between'; li.style.alignItems='center';
+        li.innerHTML = `<div style="flex:1"><strong>${escapeHtml(c.term)}</strong><div style='font-size:13px;color:#567'>${escapeHtml(c.category)}</div></div>`;
+        const btn = document.createElement('button'); btn.className='btn-plain'; btn.textContent='Go'; btn.onclick = ()=>{ index=i; showCard(); };
+        li.appendChild(btn);
+        cardsList.appendChild(li);
+      });
+    }
+
+    function escapeHtml(s){ return (s+'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+    function showCard(){
+      if(filtered.length===0){ termEl.textContent='No cards match.'; defEl.textContent=''; defEl.hidden=true; countEl.textContent='0 / 0'; progressBar.style.width='0%'; return; }
+      const c = filtered[index];
+      if(studyingSide==='term'){
+        termEl.textContent = c.term;
+        defEl.textContent = c.definition;
+        defEl.hidden = true;
+        flipMobileBtn.textContent = 'Show definition';
+      } else {
+        termEl.textContent = c.definition;
+        defEl.textContent = c.term;
+        defEl.hidden = true;
+        flipMobileBtn.textContent = 'Show term';
+      }
+      countEl.textContent = `${index+1} / ${filtered.length}`;
+      const pct = Math.round(((index+1)/filtered.length)*100);
+      progressBar.style.width = pct + '%';
+      renderList();
+    }
+
+    function flip(){ defEl.hidden = !defEl.hidden; flipMobileBtn.textContent = defEl.hidden ? (studyingSide==='term' ? 'Show definition' : 'Show term') : 'Hide'; }
+
+    function next(){ if(filtered.length===0) return; index = (index+1) % filtered.length; showCard(); }
+    function prev(){ if(filtered.length===0) return; index = (index-1 + filtered.length) % filtered.length; showCard(); }
+    function shuffle(){ for(let i=filtered.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [filtered[i],filtered[j]]=[filtered[j],filtered[i]]; } index=0; showCard(); }
+
+    function applyFilters(){
+      const cat = categoryFilter.value;
+      const q = search.value.trim().toLowerCase();
+      filtered = CARDS.filter(c=>{
+        const matchCat = (cat==='all') ? true : c.category===cat;
+        const matchQ = q.length===0 ? true : (c.term.toLowerCase().includes(q) || c.definition.toLowerCase().includes(q));
+        return matchCat && matchQ;
+      });
+      if(order.value==='random') shuffle();
+      index = 0; showCard();
+    }
+
+    // wire up
+    flipBtn.addEventListener('click', flip);
+    flipMobileBtn.addEventListener('click', flip);
+    prevBtn.addEventListener('click', prev);
+    nextBtn.addEventListener('click', next);
+    shuffleBtn.addEventListener('click', ()=>{ shuffle(); });
+    categoryFilter.addEventListener('change', applyFilters);
+    order.addEventListener('change', ()=>{ if(order.value==='random') shuffle(); else { filtered = filtered.slice().sort((a,b)=>a.term.localeCompare(b.term)); index=0; showCard(); } });
+    search.addEventListener('input', ()=>{ applyFilters(); });
+    sideSelect.addEventListener('change', ()=>{ studyingSide = sideSelect.value; showCard(); });
+
+    // keyboard support
+    document.addEventListener('keydown', (e)=>{
+      if(e.key==='ArrowRight') next();
+      if(e.key==='ArrowLeft') prev();
+      if(e.key===' ') { e.preventDefault(); flip(); }
+    });
+
+    // init
+    populateCategoryFilter();
+    filtered = CARDS.slice();
+    showCard();
+  </script>
+</body>
+</html>
